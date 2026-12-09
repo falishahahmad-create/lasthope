@@ -4,6 +4,9 @@ A NotebookLM-style study app. Upload PDFs and get chat, summaries, flashcards, q
 
 ## Features
 
+- Fun flow: a happy strawberry Start button, falling stars, an upload step, then floating feature bubbles.
+- Sky-blue and white theme with candy-style buttons (🍩 🍪 🍬 🍭 🧁 🍰).
+
 - **Chat**: ask questions; answers come only from your PDFs and cite (file name, page N).
 - **Summary**: overview, key points and important terms, with a .txt download.
 - **Flashcards**: 2 to 20 cards shown as expanders.
