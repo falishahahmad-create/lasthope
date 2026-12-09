@@ -1,5 +1,6 @@
 import io
 import json
+import random
 import re
 import time
 
@@ -9,7 +10,84 @@ from google.genai import types
 from gtts import gTTS
 from pypdf import PdfReader
 
-st.set_page_config(page_title="Study Notebook", page_icon="📚", layout="wide")
+st.set_page_config(page_title="Sweet Study Notebook", page_icon="🍓", layout="wide")
+
+CSS = """
+<style>
+.stApp { background: linear-gradient(180deg, #bfe6ff 0%, #e8f6ff 45%, #ffffff 100%); }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"] { background: #dff1ff; }
+h1, h2, h3 { color: #1b6ca8 !important; }
+.hero { text-align: center; padding-top: 3vh; }
+.hero h1 { font-size: 3rem; margin-bottom: 0; }
+.hero p { color: #4a7fa5; font-size: 1.15rem; }
+
+/* candy buttons */
+.stButton > button, .stDownloadButton > button {
+  border: 3px solid #fff; border-radius: 999px; color: #fff; font-weight: 800;
+  background: linear-gradient(135deg, #ff8fb1, #ff9f68);
+  box-shadow: 0 6px 14px rgba(255, 120, 150, .35); padding: .55rem 1.4rem;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+  transform: translateY(-3px) rotate(-1.5deg) scale(1.04); color: #fff; border-color: #fff;
+  box-shadow: 0 10px 20px rgba(255, 120, 150, .5);
+}
+.stButton > button p, .stDownloadButton > button p { font-weight: 800; }
+.st-key-btn_cards button { background: linear-gradient(135deg, #c79bff, #ff8fd8); }
+.st-key-btn_quiz button { background: linear-gradient(135deg, #ffd45e, #ff9f68); }
+.st-key-btn_map button { background: linear-gradient(135deg, #7be0c3, #5fb8ff); }
+.st-key-btn_audio button { background: linear-gradient(135deg, #ff7e7e, #ffb36b); }
+.st-key-btn_check button { background: linear-gradient(135deg, #8e6bff, #5fb8ff); }
+
+/* sky-blue sliders */
+[data-baseweb="slider"] div[role="slider"] { background-color: #4fb3ff !important; border-color: #fff !important; }
+[data-baseweb="slider"] [data-testid="stSliderThumbValue"], [data-testid="stSliderThumbValue"] { color: #1b6ca8 !important; }
+[data-baseweb="slider"] > div > div > div { background: linear-gradient(90deg, #4fb3ff, #9fd8ff) !important; }
+
+/* feature bubbles */
+[class*="st-key-bub_"] button {
+  width: 118px; height: 118px; border-radius: 50%; padding: 6px;
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #bfe6ff 45%, #6cc0ff 100%);
+  color: #14507f; border: 3px solid #fff; box-shadow: 0 8px 18px rgba(80, 160, 230, .45);
+  animation: floaty 3.2s ease-in-out infinite;
+}
+[class*="st-key-bub_"] button p { color: #14507f; font-weight: 800; line-height: 1.25; }
+[class*="st-key-bub_"], [class*="st-key-bub_"] > div { display: flex; justify-content: center; width: 100%; }
+.st-key-bub_cards button { animation-delay: .4s; }
+.st-key-bub_quiz button { animation-delay: .8s; }
+.st-key-bub_map button { animation-delay: 1.2s; }
+.st-key-bub_audio button { animation-delay: 1.6s; }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* strawberry start button */
+.st-key-start, .st-key-start > div { display: flex; justify-content: center; width: 100%; margin-top: 1.5rem; }
+.st-key-start button {
+  position: relative; width: 190px; height: 215px; border: none; padding: 0; overflow: visible;
+  border-radius: 50% 50% 46% 46% / 38% 38% 62% 62%;
+  background:
+    radial-gradient(ellipse 3px 6px at 25% 58%, #ffe58a 90%, transparent),
+    radial-gradient(ellipse 3px 6px at 70% 62%, #ffe58a 90%, transparent),
+    radial-gradient(ellipse 3px 6px at 45% 80%, #ffe58a 90%, transparent),
+    radial-gradient(ellipse 3px 6px at 78% 38%, #ffe58a 90%, transparent),
+    radial-gradient(ellipse 3px 6px at 20% 35%, #ffe58a 90%, transparent),
+    radial-gradient(circle at 32% 25%, #ff7d8d, #e0143c 70%);
+  box-shadow: 0 14px 30px rgba(224, 20, 60, .4);
+  animation: strawbounce 1.7s ease-in-out infinite;
+}
+.st-key-start button::before {
+  content: "🌿"; position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+  font-size: 2.4rem;
+}
+.st-key-start button:hover { transform: scale(1.08) rotate(-3deg); }
+.st-key-start button p { font-size: 1.7rem; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.25); }
+@keyframes strawbounce { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-14px) scale(1.04); } }
+
+/* falling stars */
+.star { position: fixed; top: -60px; z-index: 9999; pointer-events: none; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(115vh) rotate(360deg); } }
+</style>
+"""
 
 # ----------------------------------------------------------------------------
 # Constants
@@ -157,6 +235,8 @@ def reset_results():
 
 def init_state():
     defaults = {
+        "stage": "intro",
+        "feature": None,
         "files_key": None,
         "sources_text": "",
         "chat": [],
@@ -281,8 +361,54 @@ def build_audio(script):
 # Start of the app
 # ----------------------------------------------------------------------------
 init_state()
+st.markdown(CSS, unsafe_allow_html=True)
 
-st.title("📚 Study Notebook")
+# ---- Stage 1: strawberry start screen -------------------------------------
+if st.session_state.stage == "intro":
+    st.markdown(
+        '<div class="hero"><h1>🍓 Sweet Study Notebook 🍩</h1>'
+        "<p>Turn your PDFs into chats, flashcards, quizzes, mind maps and podcasts.</p></div>",
+        unsafe_allow_html=True,
+    )
+    if st.button("😊 Start", key="start"):
+        st.session_state.stage = "falling"
+        st.rerun()
+    st.stop()
+
+# ---- Stage 2: falling stars -----------------------------------------------
+if st.session_state.stage == "falling":
+    stars = ""
+    for _ in range(45):
+        left = random.randint(0, 98)
+        size = random.randint(18, 40)
+        delay = round(random.uniform(0, 1.6), 2)
+        dur = round(random.uniform(1.6, 2.8), 2)
+        icon = random.choice(["⭐", "🌟", "✨", "⭐"])
+        stars += (
+            f'<div class="star" style="left:{left}vw;font-size:{size}px;'
+            f'animation-duration:{dur}s;animation-delay:{delay}s">{icon}</div>'
+        )
+    st.markdown(
+        '<div class="hero"><h1>✨ Getting your notebook ready... ✨</h1></div>' + stars,
+        unsafe_allow_html=True,
+    )
+    time.sleep(3.6)
+    st.session_state.stage = "main"
+    st.rerun()
+
+# ---- Stage 3: upload ------------------------------------------------------
+st.markdown(
+    '<div class="hero"><h1>🍓 Sweet Study Notebook 🍩</h1></div>',
+    unsafe_allow_html=True,
+)
+with st.expander("📎 Upload file", expanded=not st.session_state.get("pdfs")):
+    uploaded = st.file_uploader(
+        "Upload your PDF files here", type=["pdf"], accept_multiple_files=True, key="pdfs"
+    )
+
+if not uploaded:
+    st.info("🍪 Upload one or more PDF files to begin.")
+    st.stop()
 
 try:
     _ = st.secrets["GEMINI_API_KEY"]
@@ -303,13 +429,7 @@ if not available_models:
 with st.sidebar:
     st.header("Settings")
     st.selectbox("Model", available_models, key="model")
-    uploaded = st.file_uploader("Upload PDF files", type=["pdf"], accept_multiple_files=True)
-    if uploaded:
-        st.success(f"Loaded {len(uploaded)} file(s)")
-
-if not uploaded:
-    st.info("Upload one or more PDF files in the sidebar to get started.")
-    st.stop()
+    st.success(f"Loaded {len(uploaded)} file(s)")
 
 files_key = tuple((f.name, f.size) for f in uploaded)
 if files_key != st.session_state.files_key:
@@ -332,12 +452,37 @@ if not st.session_state.sources_text.strip():
 
 SOURCES = st.session_state.sources_text
 
-tab_chat, tab_summary, tab_cards, tab_quiz, tab_map, tab_audio = st.tabs(
-    ["💬 Chat", "📝 Summary", "🃏 Flashcards", "❓ Quiz", "🧠 Mind map", "🎧 Audio"]
+# ---- Stage 4: feature bubbles ---------------------------------------------
+FEATURES = [
+    ("chat", "💬", "Chat"),
+    ("summary", "📝", "Summary"),
+    ("cards", "🃏", "Flashcards"),
+    ("quiz", "❓", "Quiz"),
+    ("map", "🧠", "Mind map"),
+    ("audio", "🎧", "Audio"),
+]
+st.markdown("### 🫧 What would you like to create?")
+bubble_cols = st.columns(len(FEATURES))
+for col, (key, emoji, name) in zip(bubble_cols, FEATURES):
+    with col:
+        if st.button(f"{emoji} {name}", key=f"bub_{key}"):
+            st.session_state.feature = key
+            st.rerun()
+
+feature = st.session_state.feature
+if feature is None:
+    st.info("👆 Tap a bubble to start.")
+    st.stop()
+
+st.markdown(
+    f"<style>.st-key-bub_{feature} button {{ border-color: #ff8fb1 !important; "
+    "box-shadow: 0 0 0 4px #ffd0df, 0 8px 18px rgba(255,120,150,.5) !important; }</style>",
+    unsafe_allow_html=True,
 )
+st.divider()
 
 # ---------------------------- Chat ------------------------------------------
-with tab_chat:
+if feature == "chat":
     if not st.session_state.chat:
         st.caption("Ask anything about your files using the box at the bottom of the page.")
     for msg in st.session_state.chat:
@@ -345,8 +490,8 @@ with tab_chat:
             st.markdown(msg["content"])
 
 # ---------------------------- Summary ---------------------------------------
-with tab_summary:
-    if st.button("Generate summary", key="btn_summary"):
+if feature == "summary":
+    if st.button("🍩 Generate summary", key="btn_summary"):
         prompt = (
             f"{SOURCE_RULES}\n\n"
             "Write a study summary with exactly these three sections, in Markdown:\n"
@@ -373,9 +518,9 @@ with tab_summary:
         )
 
 # ---------------------------- Flashcards ------------------------------------
-with tab_cards:
+if feature == "cards":
     n_cards = st.slider("Number of cards", 2, 20, 8, key="n_cards")
-    if st.button("Generate flashcards", key="btn_cards"):
+    if st.button("🍪 Generate flashcards", key="btn_cards"):
         prompt = (
             f"{SOURCE_RULES}\n\n"
             f"Create {n_cards} study flashcards. Return ONLY a JSON array like "
@@ -403,9 +548,9 @@ with tab_cards:
                 st.write(card["back"])
 
 # ---------------------------- Quiz ------------------------------------------
-with tab_quiz:
+if feature == "quiz":
     n_q = st.slider("Number of questions", 2, 15, 5, key="n_q")
-    if st.button("Generate quiz", key="btn_quiz"):
+    if st.button("🍬 Generate quiz", key="btn_quiz"):
         prompt = (
             f"{SOURCE_RULES}\n\n"
             f"Create {n_q} multiple-choice questions. Return ONLY a JSON array like "
@@ -467,13 +612,13 @@ with tab_quiz:
                     st.error(f"Wrong. Correct answer: {correct_text}. {q['explanation']}")
         if checked:
             st.subheader(f"Your score: {score} / {len(quiz)}")
-        elif st.button("Check answers", key="btn_check"):
+        elif st.button("🍰 Check answers", key="btn_check"):
             st.session_state.quiz_checked = True
             st.rerun()
 
 # ---------------------------- Mind map --------------------------------------
-with tab_map:
-    if st.button("Generate mind map", key="btn_map"):
+if feature == "map":
+    if st.button("🍭 Generate mind map", key="btn_map"):
         prompt = (
             f"{SOURCE_RULES}\n\n"
             "Create a mind map of the sources. Return ONLY a JSON tree like "
@@ -500,9 +645,9 @@ with tab_map:
             st.markdown(tree_to_outline(st.session_state.mindmap))
 
 # ---------------------------- Audio -----------------------------------------
-with tab_audio:
+if feature == "audio":
     n_turns = st.slider("Number of turns", 4, 12, 8, key="n_turns")
-    if st.button("Generate podcast", key="btn_audio"):
+    if st.button("🧁 Generate podcast", key="btn_audio"):
         prompt = (
             f"{SOURCE_RULES}\n\n"
             f"Write a podcast script of exactly {n_turns} turns between two hosts, Alex and Sam, "
@@ -554,7 +699,7 @@ with tab_audio:
                 st.markdown(f"**{turn['speaker']}:** {turn['text']}")
 
 # ---------------------------- Chat input (must stay last) -------------------
-question = st.chat_input("Ask a question about your sources")
+question = st.chat_input("Ask a question about your sources") if feature == "chat" else None
 if question:
     st.session_state.chat.append({"role": "user", "content": question})
     history = st.session_state.chat[-7:-1]
